@@ -1,5 +1,6 @@
 package br.com.gregfabio.gamersbusiness.infrastructure.persistence.adapter;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -36,6 +37,11 @@ public class ReviewPersistenceAdapter implements ReviewRepositoryPort {
     public PageResult<Review> findByGameId(long gameId, PageRequest page) {
         return JpaPageMapper.map(reviews.findByGameId(gameId, JpaPageMapper.pageable(page)),
                 ReviewPersistenceAdapter::toDomain);
+    }
+
+    @Override
+    public List<Review> findAllByUserId(long userId) {
+        return reviews.findByUserId(userId).stream().map(ReviewPersistenceAdapter::toDomain).toList();
     }
 
     @Override

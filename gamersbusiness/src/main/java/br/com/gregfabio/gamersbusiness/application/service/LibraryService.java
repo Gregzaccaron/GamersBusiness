@@ -17,11 +17,17 @@ public class LibraryService {
     private final LibraryRepositoryPort library;
     private final CatalogRepositoryPort catalog;
     private final Clock clock;
+    private final RecommendationService recommendations;
 
-    public LibraryService(LibraryRepositoryPort library, CatalogRepositoryPort catalog, Clock clock) {
+    public LibraryService(
+            LibraryRepositoryPort library,
+            CatalogRepositoryPort catalog,
+            Clock clock,
+            RecommendationService recommendations) {
         this.library = library;
         this.catalog = catalog;
         this.clock = clock;
+        this.recommendations = recommendations;
     }
 
     @Transactional(readOnly = true)
@@ -36,7 +42,10 @@ public class LibraryService {
         if (library.existsByUserIdAndGameId(userId, gameId)) {
             throw DomainException.conflict("Game is already in the library");
         }
-        return library.save(new LibraryEntry(null, userId, gameId, clock.instant(), game.price(), 0));
+        LibraryEntry saved = library.save(new LibraryEntry(null, userId, gameId, clock.instant(), game.price(), 0));
+        // Records only the desired generation in this transaction; the AI call happens after commit.
+        recommendations.libraryChanged(userId);
+        return saved;
     }
 
     @Transactional
@@ -55,5 +64,6 @@ public class LibraryService {
         library.findByIdAndUserId(entryId, userId)
                 .orElseThrow(() -> DomainException.notFound("Library entry not found"));
         library.deleteById(entryId);
+        recommendations.libraryChanged(userId);
     }
 }

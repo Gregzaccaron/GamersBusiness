@@ -1,5 +1,6 @@
 package br.com.gregfabio.gamersbusiness.application.port;
 
+import java.util.List;
 import java.util.Optional;
 
 import br.com.gregfabio.gamersbusiness.domain.model.PageRequest;
@@ -13,6 +14,8 @@ public interface ReviewRepositoryPort {
     Optional<Review> findById(long id);
 
     PageResult<Review> findByGameId(long gameId, PageRequest page);
+
+    List<Review> findAllByUserId(long userId);
 
     ReviewAggregate aggregateByGameId(long gameId);
 

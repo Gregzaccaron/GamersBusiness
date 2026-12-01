@@ -1,5 +1,6 @@
 package br.com.gregfabio.gamersbusiness.application.port;
 
+import java.util.List;
 import java.util.Optional;
 
 import br.com.gregfabio.gamersbusiness.domain.model.LibraryEntry;
@@ -12,6 +13,10 @@ public interface LibraryRepositoryPort {
     Optional<LibraryEntry> findByIdAndUserId(long id, long userId);
 
     PageResult<LibraryEntry> findByUserId(long userId, PageRequest page);
+
+    List<LibraryEntry> findAllByUserId(long userId);
+
+    List<Long> findUserIdsWithEntries();
 
     LibraryEntry save(LibraryEntry entry);
 

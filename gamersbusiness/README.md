@@ -41,14 +41,29 @@ Copy `.env.example` to `.env` and replace all `CHANGE_ME` values with local-only
 
 At startup, the API receives `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, and `JWT_SECRET`; the Compose file derives the database connection from the variables above. When running through Maven, configure those four names directly. Set `SPRING_PROFILES_ACTIVE=local` to use the local profile.
 
-### Planned OpenAI recommendations (not implemented)
+### AI game recommendations (OpenAI)
 
-The proposal is tracked in [`add-ai-game-recommendations`](../openspec/changes/add-ai-game-recommendations/proposal.md), with design, requirements and unchecked implementation tasks. It covers up to five explained recommendations after acquisition and an initial generation for existing libraries.
+Authenticated users get up to five catalogue games they do not own yet, each with a short Portuguese justification, in the storefront tab **Recomendados para você** (`#recommendations`). Design and requirements: [`add-ai-game-recommendations`](../openspec/changes/add-ai-game-recommendations/design.md).
 
-`.env.example` reserves `AI_RECOMMENDATIONS_ENABLED=false`, an empty `OPENAI_API_KEY`, and configurable `OPENAI_MODEL=gpt-5.6-terra`. **The current application and Compose do not consume these variables yet; adding a key does not enable recommendations.** No paid OpenAI request is made by this configuration-only preparation.
+| Variable | Purpose |
+| --- | --- |
+| `AI_RECOMMENDATIONS_ENABLED` | `true` enables generation; defaults to `false` (no OpenAI calls). |
+| `OPENAI_API_KEY` | Backend-only OpenAI key. Empty means the feature reports `unavailable`; the rest of the platform keeps working. |
+| `OPENAI_MODEL` | Model used through the Responses API; defaults to `gpt-5.6-terra`. It must be available to your key. |
+| `OPENAI_REASONING_EFFORT` | Optional `low`/`medium`/`high` for reasoning models; leave empty for models without reasoning. |
+| `OPENAI_TIMEOUT_SECONDS` / `OPENAI_MAX_OUTPUT_TOKENS` | Optional limits; default `90` seconds and `6000` tokens. |
 
-When the integration is implemented, put the real key only in the ignored local `.env`, never in `.env.example`, React/Vite variables, source code, screenshots or Git commits. Enabling the flag and supplying a key will allow paid generation for existing nonempty libraries, so configure spending limits in the OpenAI project first.
+How it works:
 
+- A successful acquisition (or removal) only records a pending generation inside the library transaction. A background worker (at most two concurrent calls) calls OpenAI **after commit**, outside any database transaction. `POST /api/v1/me/library` keeps its `201` contract and never waits for the AI.
+- State and the ordered items live in PostgreSQL (`V3__ai_recommendations.sql`), so pending work survives restarts. Every request carries a version: an answer computed for an older library is discarded instead of overwriting a newer one.
+- On startup with the flag and key set, existing non-empty libraries without a generation for their current contents are scheduled once. Restarting does not regenerate ready results. Empty libraries never cause calls.
+- The prompt contains only catalogue data, hours played and 1–5 ratings: no username, email, password, token, key or free-text review comments. Catalogue texts are delimited as data. The request uses Structured Outputs (strict JSON schema restricted to the candidate IDs), `store: false`, no tools and a finite timeout. The backend validates IDs, duplicates, item count and reasons again and rejects the whole answer when invalid.
+- Reading never calls OpenAI. A failure is shown explicitly and is retried only when the user clicks **Tentar novamente**, so there is no automatic paid retry loop.
+
+`GET /api/v1/me/recommendations` returns `{status, generatedAt, stale, message, items:[{game, reason}]}` where `status` is `disabled`, `unavailable`, `empty`, `pending`, `ready` or `failed`, and `game` has the `GameResponse` fields. Items already in the library or removed from the catalogue are filtered on every read. `stale: true` marks items from a previous generation (shown while a new one is pending or after a failure). `POST /api/v1/me/recommendations/retry` re-queues a `failed` generation (`409` otherwise).
+
+Put the real key only in the ignored local `.env`, never in `.env.example`, React/Vite (`VITE_`) variables, source code, screenshots or Git commits. Enabling the flag with a key makes paid calls for every existing non-empty library, so configure spending limits in the OpenAI project first. To stop calls, set `AI_RECOMMENDATIONS_ENABLED=false` and restart; stored results and libraries are kept.
 
 ### Optional local ADMIN bootstrap
 
@@ -243,7 +258,7 @@ npm run dev
 
 Vite forwards `/api` to the local API. `npm run build` generates `dist/`; Docker serves that output with Nginx. No Node installation is needed to run the complete Compose setup.
 
-The storefront supports registration/login, catalogue discovery, simulated acquisition, libraries, played hours, reviews, achievements and profile management. ADMIN accounts also manage games, developers, categories, achievements and users. Business API routes remain authenticated; the public welcome screen does not expose the protected catalogue. JWTs are stored in the current tab's `sessionStorage`, not embedded in the bundle.
+The storefront supports registration/login, catalogue discovery, AI recommendations, simulated acquisition, libraries, played hours, reviews, achievements and profile management. ADMIN accounts also manage games, developers, categories, achievements and users. Business API routes remain authenticated; the public welcome screen does not expose the protected catalogue. JWTs are stored in the current tab's `sessionStorage`, not embedded in the bundle.
 
 Game artwork is stored locally under `frontend/public/images` and originates from Steam's public game-image CDN. Titles, artwork and trademarks belong to their respective owners; this is an independent academic project, not an official Steam product. Review usage rights before publishing beyond the academic demonstration.
 

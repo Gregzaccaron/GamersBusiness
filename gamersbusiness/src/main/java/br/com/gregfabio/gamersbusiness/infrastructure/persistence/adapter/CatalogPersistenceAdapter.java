@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
 import br.com.gregfabio.gamersbusiness.application.port.CatalogRepositoryPort;
@@ -79,6 +80,11 @@ public class CatalogPersistenceAdapter implements CatalogRepositoryPort {
     }
 
     @Override
+    public List<Developer> findAllDevelopers() {
+        return developers.findAll(Sort.by("id")).stream().map(CatalogPersistenceAdapter::toDomain).toList();
+    }
+
+    @Override
     public void deleteDeveloper(long id) {
         try {
             developers.delete(developers.findById(id)
@@ -116,6 +122,11 @@ public class CatalogPersistenceAdapter implements CatalogRepositoryPort {
     @Override
     public PageResult<Category> findCategories(PageRequest page) {
         return JpaPageMapper.map(categories.findAll(JpaPageMapper.pageable(page)), CatalogPersistenceAdapter::toDomain);
+    }
+
+    @Override
+    public List<Category> findAllCategories() {
+        return categories.findAll(Sort.by("id")).stream().map(CatalogPersistenceAdapter::toDomain).toList();
     }
 
     @Override
@@ -166,6 +177,15 @@ public class CatalogPersistenceAdapter implements CatalogRepositoryPort {
         Map<Long, List<Long>> categoriesByGame = categoryIds(result.getContent());
         return JpaPageMapper.map(result, entity ->
                 toDomain(entity, categoriesByGame.getOrDefault(entity.getId(), List.of())));
+    }
+
+    @Override
+    public List<Game> findAllGames() {
+        List<GameEntity> all = games.findAll(Sort.by("id"));
+        Map<Long, List<Long>> categoriesByGame = categoryIds(all);
+        return all.stream()
+                .map(entity -> toDomain(entity, categoriesByGame.getOrDefault(entity.getId(), List.of())))
+                .toList();
     }
 
     @Override

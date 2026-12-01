@@ -17,6 +17,8 @@ public interface CatalogRepositoryPort {
 
     PageResult<Developer> findDevelopers(PageRequest page);
 
+    List<Developer> findAllDevelopers();
+
     void deleteDeveloper(long id);
 
     Category saveCategory(Category category);
@@ -27,6 +29,8 @@ public interface CatalogRepositoryPort {
 
     PageResult<Category> findCategories(PageRequest page);
 
+    List<Category> findAllCategories();
+
     void deleteCategory(long id);
 
     Game saveGame(Game game);
@@ -34,6 +38,8 @@ public interface CatalogRepositoryPort {
     Optional<Game> findGameById(long id);
 
     PageResult<Game> findGames(PageRequest page, String title, Long categoryId, Long developerId);
+
+    List<Game> findAllGames();
 
     void deleteGame(long id);
 

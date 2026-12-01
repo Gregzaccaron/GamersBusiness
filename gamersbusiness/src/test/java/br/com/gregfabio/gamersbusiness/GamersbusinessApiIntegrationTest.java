@@ -76,11 +76,15 @@ class GamersbusinessApiIntegrationTest {
         registry.add("DATABASE_USERNAME", POSTGRES::getUsername);
         registry.add("DATABASE_PASSWORD", POSTGRES::getPassword);
         registry.add("JWT_SECRET", () -> JWT_SECRET);
+        registry.add("AI_RECOMMENDATIONS_ENABLED", () -> "false");
+        registry.add("OPENAI_API_KEY", () -> "");
         registry.add("BOOTSTRAP_ADMIN_ENABLED", () -> "false");
     }
 
     @BeforeEach
     void clearBusinessData() {
+        jdbc.update("DELETE FROM recomendacao_item");
+        jdbc.update("DELETE FROM recomendacao_estado");
         jdbc.update("DELETE FROM usuario_conquista");
         jdbc.update("DELETE FROM avaliacao");
         jdbc.update("DELETE FROM biblioteca");
@@ -395,6 +399,30 @@ class GamersbusinessApiIntegrationTest {
                 .run(null));
         assertThrows(IllegalStateException.class, () -> new BootstrapAdminRunner(
                 true, "", "", "", local, validator, authService).run(null));
+    }
+
+    @Test
+    void recommendationsArePrivateAndDisabledWithoutPaidCallsByDefault() throws Exception {
+        assertUniformError(api(HttpMethod.GET, "/api/v1/me/recommendations", null, null),
+                401, "/api/v1/me/recommendations");
+
+        UserSession admin = createAdmin();
+        long developer = createDeveloper(admin.token(), "Recommendation Studio");
+        long category = createCategory(admin.token(), "Recommendation");
+        long game = createGame(admin.token(), "Recommendation Game", developer, List.of(category), "9.99");
+        UserSession player = registerAndLogin();
+        assertEquals(201, api(HttpMethod.POST, "/api/v1/me/library", player.token(),
+                Map.of("gameId", game)).getStatusCode().value());
+
+        ResponseEntity<String> response = api(HttpMethod.GET, "/api/v1/me/recommendations", player.token(), null);
+        assertEquals(200, response.getStatusCode().value());
+        JsonNode body = json(response);
+        assertEquals("disabled", body.path("status").asText());
+        assertEquals(0, body.path("items").size());
+        // With the AI disabled an acquisition records nothing, so no generation can be triggered later.
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM recomendacao_estado", Integer.class));
+        assertUniformError(api(HttpMethod.POST, "/api/v1/me/recommendations/retry", player.token(), null),
+                409, "/api/v1/me/recommendations/retry");
     }
 
     private UserSession registerAndLogin() throws Exception {

@@ -57,6 +57,8 @@ class DemoSeedIntegrationTest {
         registry.add("DATABASE_USERNAME", POSTGRES::getUsername);
         registry.add("DATABASE_PASSWORD", POSTGRES::getPassword);
         registry.add("JWT_SECRET", () -> "demo-integration-secret-with-more-than-thirty-two-bytes");
+        registry.add("AI_RECOMMENDATIONS_ENABLED", () -> "false");
+        registry.add("OPENAI_API_KEY", () -> "");
         registry.add("BOOTSTRAP_ADMIN_ENABLED", () -> "false");
         registry.add("DEMO_SEED_ENABLED", () -> "true");
         registry.add("DEMO_USER_PASSWORD", () -> PASSWORD);

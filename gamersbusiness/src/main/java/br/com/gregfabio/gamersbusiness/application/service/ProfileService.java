@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.gregfabio.gamersbusiness.application.port.PasswordHasher;
+import br.com.gregfabio.gamersbusiness.application.port.RecommendationRepositoryPort;
 import br.com.gregfabio.gamersbusiness.application.port.UserRepositoryPort;
 import br.com.gregfabio.gamersbusiness.domain.error.DomainException;
 import br.com.gregfabio.gamersbusiness.domain.model.PageRequest;
@@ -14,10 +15,13 @@ import br.com.gregfabio.gamersbusiness.domain.model.UserAccount;
 public class ProfileService {
     private final UserRepositoryPort users;
     private final PasswordHasher passwordHasher;
+    private final RecommendationRepositoryPort recommendations;
 
-    public ProfileService(UserRepositoryPort users, PasswordHasher passwordHasher) {
+    public ProfileService(
+            UserRepositoryPort users, PasswordHasher passwordHasher, RecommendationRepositoryPort recommendations) {
         this.users = users;
         this.passwordHasher = passwordHasher;
+        this.recommendations = recommendations;
     }
 
     @Transactional(readOnly = true)
@@ -69,6 +73,8 @@ public class ProfileService {
     @Transactional
     public void deleteUser(long userId) {
         requireUser(userId);
+        // Derived data only; rolled back with the deletion if the account still has business history.
+        recommendations.deleteByUserId(userId);
         users.deleteById(userId);
     }
 

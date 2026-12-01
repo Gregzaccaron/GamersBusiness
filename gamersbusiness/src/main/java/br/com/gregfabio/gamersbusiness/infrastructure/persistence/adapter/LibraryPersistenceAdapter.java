@@ -1,5 +1,6 @@
 package br.com.gregfabio.gamersbusiness.infrastructure.persistence.adapter;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -35,6 +36,16 @@ public class LibraryPersistenceAdapter implements LibraryRepositoryPort {
     public PageResult<LibraryEntry> findByUserId(long userId, PageRequest page) {
         return JpaPageMapper.map(entries.findByUserId(userId, JpaPageMapper.pageable(page)),
                 LibraryPersistenceAdapter::toDomain);
+    }
+
+    @Override
+    public List<LibraryEntry> findAllByUserId(long userId) {
+        return entries.findByUserIdOrderByIdAsc(userId).stream().map(LibraryPersistenceAdapter::toDomain).toList();
+    }
+
+    @Override
+    public List<Long> findUserIdsWithEntries() {
+        return entries.findDistinctUserIds();
     }
 
     @Override
